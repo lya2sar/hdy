@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <title>بطاقة المشاركة</title>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+  <div class="bg-white w-full max-w-md rounded-2xl shadow-lg p-6">
+
+    <h1 class="text-2xl font-bold text-center mb-6">
+      المشاركة
+    </h1>
+
+    <form id="form" class="space-y-4">
+
+      <div>
+        <label class="block mb-1 font-medium">
+          الهاتف
+        </label>
+
+        <input
+          type="tel"
+          id="phone"
+          required
+          maxlength="8"
+          pattern="[0-9]+"
+          class="w-full border text-center rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+      </div>
+
+      <div>
+        <label class="block mb-1 font-medium">
+          رمز المشاركة
+        </label>
+
+        <input
+          type="tel"
+          id="code"
+          required
+          maxlength="6"
+          class="w-full border text-center rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+      </div>
+
+      <div>
+        <label class="block mb-1 font-medium">
+          التوقع (5 أرقام)
+        </label>
+
+        <input
+          type="text"
+          id="prediction"
+          required
+          maxlength="5"
+          pattern="[0-9]{5}"
+          class="w-full border text-center rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+      </div>
+
+      <button
+        type="submit"
+        class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold"
+      >
+        مشاركة
+      </button>
+
+      <p id="message" class="text-center text-red-500"></p>
+
+    </form>
+  </div>
+
+  <!-- Dialog -->
+  <div
+    id="dialog"
+    class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center">
+
+      <h2 class="text-2xl font-bold mb-4">
+        بطاقة مشاركة
+      </h2>
+
+      <p class="text-gray-600 mb-4">
+        شكراً لمشاركتك معنا 🎉
+      </p>
+
+      <div class="bg-gray-100 rounded-xl p-4 space-y-2">
+
+        <p>
+          <span class="font-bold">التاريخ:</span>
+          <span id="date"></span>
+        </p>
+
+        <p>
+          <span class="font-bold">التوقع:</span>
+          <span id="resultPrediction"></span>
+        </p>
+
+      </div>
+
+      <button
+        onclick="closeDialog()"
+        class="mt-5 bg-blue-600 text-white px-6 py-2 rounded-xl"
+      >
+        إغلاق
+      </button>
+
+    </div>
+  </div>
+
+  <!-- Appwrite -->
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@13.0.0"></script>
+
+  <script>
+    const client = new Appwrite.Client();
+
+    client
+      .setEndpoint('https://cloud.appwrite.io/v1')
+      .setProject('PROJECT_ID');
+
+    const databases = new Appwrite.Databases(client);
+
+    const DATABASE_ID = 'DATABASE_ID';
+    const COLLECTION_ID = 'COLLECTION_ID';
+
+    const form = document.getElementById('form');
+    const message = document.getElementById('message');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const phone = document.getElementById('phone').value;
+      const code = document.getElementById('code').value;
+      const prediction = document.getElementById('prediction').value;
+
+      if (prediction.length !== 5) {
+        message.textContent = 'التوقع يجب أن يكون 5 أرقام';
+        return;
+      }
+
+      try {
+
+        // التحقق من وجود مشاركة سابقة
+        const response = await databases.listDocuments(
+          DATABASE_ID,
+          COLLECTION_ID,
+          [
+            Appwrite.Query.equal('phone', phone),
+            Appwrite.Query.equal('code', code)
+          ]
+        );
+
+        if (response.documents.length > 0) {
+          message.textContent = 'سبق المشاركة';
+          return;
+        }
+
+        // إضافة المشاركة
+        await databases.createDocument(
+          DATABASE_ID,
+          COLLECTION_ID,
+          Appwrite.ID.unique(),
+          {
+            phone,
+            code,
+            prediction,
+            createdAt: new Date().toLocaleString('ar')
+          }
+        );
+
+        // عرض البيانات
+        document.getElementById('date').textContent =
+          new Date().toLocaleString('ar');
+
+        document.getElementById('resultPrediction').textContent =
+          prediction;
+
+        document.getElementById('dialog').classList.remove('hidden');
+        document.getElementById('dialog').classList.add('flex');
+
+        form.reset();
+        message.textContent = '';
+
+      } catch (error) {
+        console.log(error);
+        message.textContent = 'حدث خطأ';
+      }
+    });
+
+    function closeDialog() {
+      document.getElementById('dialog').classList.add('hidden');
+      document.getElementById('dialog').classList.remove('flex');
+    }
+  </script>
+
+</body>
+</html>
